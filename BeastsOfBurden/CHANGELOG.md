@@ -6,6 +6,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+### Added
+* Hold the alternate placement key (Left Shift by default) while using the cart handles to pull the cart yourself, even when a tame animal is nearby. The cart's hover text shows this control.
+
+### Changed
+* Updated for Valheim 1.0.32. Earlier versions of this mod fail to load on current Valheim.
+* Built against BepInEx 5.4.23 / HarmonyX and the current Valheim assemblies.
+
+### Removed
+* The `preventTamedFearOfFire` config setting. Vanilla Valheim no longer makes tamed animals afraid of fire, so the setting had no effect. It is left over in existing config files and can be deleted.
+
+### Fixed
+* Carts in the Mountains and Deep North handle snow as in vanilla Valheim again: they slide on snow while being pulled, and leave a trail through deep snow in the Deep North.
+* Possible error when a cart's attachment is destroyed while it is attached.
+* The "Not in the right position" message is now shown in the player's language.
+* NullReferenceException when petting or renaming Rocky pets. Rocky still can't pull carts, because it's a placed piece rather than a creature.
+* Possible NullReferenceException when a tamed animal follows without a valid follow target.
+
+### Acknowledgements
+Shoutout to TastyChickenLegs for giving me the fix needed for Valheim v1 and for motivating me to get this updated
+
+Thanks to AWL Gaming for keeping the mod running while it was unmaintained. The Rocky pet and follow-target fixes and the manual-pull control above come from their community fork: https://github.com/AWL-Gaming/BeastsOfBurden
+
+
 ## [1.0.4] - 2021-04-19
 ### Changed 
 * Mod no longer checks for process valheim.exe - this means it will now load on other clients such as Linux client or dedicated server without issue. Running this mod server side is still not required but likely will be in a future version.

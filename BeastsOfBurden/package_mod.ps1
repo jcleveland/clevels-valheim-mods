@@ -60,5 +60,16 @@ Copy-Item $mod_dll $tsio_tmp_directory"files\plugins\" -Force
 
 $tsio_zip = $tsio_path + $mod_name + "_v" + $mod_version + ".zip"
 #Archive and then cleanup tsio directory
-Compress-Archive -Path $tsio_tmp_directory\* -DestinationPath $tsio_zip -Force
+# Built by hand rather than with Compress-Archive: Windows PowerShell 5.1 writes
+# backslashes into zip entry paths, which Thunderstore and mod managers mishandle.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+if (Test-Path $tsio_zip) { Remove-Item $tsio_zip -Force }
+$tsio_root = (Resolve-Path $tsio_tmp_directory).Path
+$zip = [System.IO.Compression.ZipFile]::Open((Join-Path (Resolve-Path $tsio_path).Path (Split-Path $tsio_zip -Leaf)), 'Create')
+try {
+    Get-ChildItem $tsio_root -Recurse -File | ForEach-Object {
+        $entry = $_.FullName.Substring($tsio_root.Length).TrimStart('\', '/').Replace('\', '/')
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entry) | Out-Null
+    }
+} finally { $zip.Dispose() }
 Remove-Item  $tsio_tmp_directory -Recurse

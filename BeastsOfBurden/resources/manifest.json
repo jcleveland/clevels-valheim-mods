@@ -2,8 +2,8 @@
     "name": "BeastsOfBurden",
     "version_number": null,
     "website_url": "https://github.com/jcleveland/clevels-valheim-mods/tree/master/BeastsOfBurden",
-    "description": "Allows you to attach carts to tamed boars, wolves, and loxen",
+    "description": "Allows you to attach carts to tamed boars, wolves, and loxen. Updated for Valheim 1.0.32.",
     "dependencies": [
-    	"denikson-BepInExPack_Valheim-5.4.800"
+    	"denikson-BepInExPack_Valheim-5.4.2360"
     ]
 }

@@ -3,6 +3,7 @@ using BepInEx.Logging;
 using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 
 namespace BeastsOfBurden
@@ -12,7 +13,7 @@ namespace BeastsOfBurden
     {
         const string pluginGUID = "org.bepinex.plugins.beasts_of_burden";
         const string pluginName = "BeastsOfBurden";
-        public const string pluginVersion = "1.0.4";
+        public const string pluginVersion = "1.1.0";
         public static ManualLogSource logger;
 
         private readonly Harmony harmony = new Harmony(pluginGUID);
@@ -32,12 +33,10 @@ namespace BeastsOfBurden
         static private ConfigEntry<float> followDistanceLox;
         static private ConfigEntry<float> followDistanceMediumAnimal;
 
-        static private ConfigEntry<bool> preventTamedFearOfFire;
-
         void Awake()
         {
             logger = Logger;
-            Logger.LogInfo($"Loading Beasts of Burden ");
+            Logger.LogInfo($"Loading Beasts of Burden {pluginVersion}");
 
             commandWolf = Config.Bind(pluginName,
                 nameof(commandWolf),
@@ -92,9 +91,6 @@ namespace BeastsOfBurden
                 3f, new ConfigDescription("How close medium animals (wolf and boar) will follow behind the player.",
                 new AcceptableValueRange<float>(1f, 30f)));
 
-            preventTamedFearOfFire = Config.Bind<bool>(pluginName, nameof(preventTamedFearOfFire),
-                false, new ConfigDescription("Prevent tamed animals from being afraid of fire."));
-
             harmony.PatchAll();
         }
 
@@ -123,14 +119,21 @@ namespace BeastsOfBurden
         /// <returns></returns>
             public static Beasts ParseCharacterType(Character c)
         {
+            // Some tameables (e.g. Rocky pets) have no Character component.
+            if (!c)
+            {
+                return Beasts.other;
+            }
+
             if (c.IsPlayer())
             {
                 return Beasts.player;
             }
 
-            if (c.m_nview.IsValid())
+            if (c.m_nview != null && c.m_nview.IsValid())
             {
-                switch (ZNetScene.instance.GetPrefab(c.m_nview.GetZDO().GetPrefab()).name)
+                GameObject prefab = ZNetScene.instance.GetPrefab(c.m_nview.GetZDO().GetPrefab());
+                switch (prefab != null ? prefab.name : string.Empty)
                 {
                     case "Lox":
                         return Beasts.lox;
@@ -362,9 +365,64 @@ namespace BeastsOfBurden
         }
 
         /// <summary>
-        /// Patch to FixedUpdate that will attempt to attach cart to animal if there is an appropriate one nearby.
+        /// Carts whose current use request came from the alternate interaction (AltPlace + Use),
+        /// meaning the player wants to pull the cart themselves even if a tamed animal is nearby.
+        /// Idea from AWL Gaming's fork: https://github.com/AWL-Gaming/BeastsOfBurden
         /// </summary>
-        [HarmonyPatch(typeof(Vagon), "FixedUpdate")]
+        private sealed class ManualPullRequest { }
+        private static readonly ConditionalWeakTable<Vagon, ManualPullRequest> manualPullRequests =
+            new ConditionalWeakTable<Vagon, ManualPullRequest>();
+
+        /// <summary>
+        /// Returns true if the cart's pending use request was a manual pull, and clears it.
+        /// </summary>
+        static bool ConsumeManualPullRequest(Vagon cart)
+        {
+            return manualPullRequests.Remove(cart);
+        }
+
+        /// <summary>
+        /// Records whether the player used the alternate interaction on the cart handles.
+        /// Vanilla Interact ignores the alt flag, so this only adds information.
+        /// </summary>
+        [HarmonyPatch(typeof(Vagon), nameof(Vagon.Interact))]
+        class Vagon_Interact_Patch
+        {
+            static void Postfix(Vagon __instance, Humanoid character, bool hold, bool alt)
+            {
+                if (hold || !character)
+                {
+                    return;
+                }
+
+                manualPullRequests.Remove(__instance);
+                if (alt && character.IsPlayer())
+                {
+                    manualPullRequests.Add(__instance, new ManualPullRequest());
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the manual-pull control to the cart's hover text while it isn't attached.
+        /// </summary>
+        [HarmonyPatch(typeof(Vagon), nameof(Vagon.GetHoverText))]
+        class Vagon_GetHoverText_Patch
+        {
+            static void Postfix(Vagon __instance, ref string __result)
+            {
+                if (!__instance.IsAttached() && !string.IsNullOrEmpty(__result))
+                {
+                    __result += Localization.instance.Localize(
+                        "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Pull cart yourself");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Replaces Vagon.Update (formerly FixedUpdate) and will attempt to attach cart to animal if there is an appropriate one nearby.
+        /// </summary>
+        [HarmonyPatch(typeof(Vagon), "Update")]
         class Vagon_FixedUpdate_Patch
         {
             static bool Prefix(Vagon __instance)
@@ -388,9 +446,9 @@ namespace BeastsOfBurden
                         }
                         else
                         {
-                            /// Determine if there is a valid animal in range and if so attempt to attach to it. 
-                            /// If not attempt to attach to player
-                            Character closest_tamed = FindClosestAttachableAnimal(__instance);
+                            /// Determine if there is a valid animal in range and if so attempt to attach to it.
+                            /// If not, or if the player used the alternate interaction, attempt to attach to player
+                            Character closest_tamed = ConsumeManualPullRequest(__instance) ? null : FindClosestAttachableAnimal(__instance);
                             if (closest_tamed != null)
                             {
                                 AttachCartTo(closest_tamed, __instance);
@@ -401,15 +459,17 @@ namespace BeastsOfBurden
                             }
                             else
                             {
-                                __instance.m_useRequester.Message(MessageHud.MessageType.Center, "Not in the right position");
+                                __instance.m_useRequester.Message(MessageHud.MessageType.Center, "$msg_cart_incorrectposition");
                             }
                         }
+                        ConsumeManualPullRequest(__instance);
                         __instance.m_useRequester = null;
                     }
                     if (__instance.IsAttached()){
                         // Update detach distance before check if it should be detached
                         __instance.m_detachDistance = GetCartDetachDistance( AttachedCharacter(__instance) );
-                        if (!__instance.CanAttach(((Component)(object)((Joint)__instance.m_attachJoin).connectedBody).gameObject))
+                        if (!__instance.m_attachJoin || !__instance.m_attachJoin.connectedBody
+                            || !__instance.CanAttach(__instance.m_attachJoin.connectedBody.gameObject))
                         {
                             __instance.Detach();
                             logger.LogDebug("Cart no longer attachable.");
@@ -420,27 +480,8 @@ namespace BeastsOfBurden
                 {
                     __instance.Detach();
                 }
+                __instance.UpdateSnow();
                 return false;
-            }
-        }
-
-        /// <summary>
-        /// Changes to BaseAI UpdateAI patch.
-        /// 
-        /// Some of these could potentially be moved into a BaseAI.Awake but for
-        /// now I'm putting them here so that if you change the value while playing
-        /// it'll be automatically updated.
-        /// </summary>
-        [HarmonyPatch(typeof(BaseAI), nameof(BaseAI.UpdateAI))]
-        class BaseAI_UpdateAI_patch
-        {
-            static bool Prefix(float dt, ref BaseAI __instance)
-            {
-                if (__instance.m_character.IsTamed() && preventTamedFearOfFire.Value)
-                {
-                    __instance.m_afraidOfFire = false;
-                }
-                return true;
             }
         }
 
@@ -455,13 +496,15 @@ namespace BeastsOfBurden
             static bool Prefix(GameObject go, float dt, ref BaseAI __instance)
             {
                 /// Allow normal follow code to run if character isn't tamed
-                if (!__instance.m_character.IsTamed())
+                if (!__instance.m_character || !__instance.m_character.IsTamed())
                 {
                     return true;
                 }
 
                 // If the character isn't following a player allow the normal follow code to run
-                if ((__instance as MonsterAI).GetFollowTarget().GetComponent<Player>() == null)
+                MonsterAI monster = __instance as MonsterAI;
+                GameObject followTarget = monster ? monster.GetFollowTarget() : null;
+                if (!go || !followTarget || followTarget.GetComponent<Player>() == null)
                 {
                     return true;
                 }
