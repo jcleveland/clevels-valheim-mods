@@ -21,16 +21,19 @@ namespace BeastsOfBurden
         static private ConfigEntry<bool> commandWolf;
         static private ConfigEntry<bool> commandBoar;
         static private ConfigEntry<bool> commandLox;
+        static private ConfigEntry<bool> commandAsksvin;
 
         static private ConfigEntry<bool> attachToWolf;
         static private ConfigEntry<bool> attachToBoar;
         static private ConfigEntry<bool> attachToLox;
+        static private ConfigEntry<bool> attachToAsksvin;
         static private ConfigEntry<bool> attachToOtherTamed;
 
         static private ConfigEntry<float> detachDistanceFactor;
         static private ConfigEntry<float> detachDistancePlayer;
 
         static private ConfigEntry<float> followDistanceLox;
+        static private ConfigEntry<float> followDistanceAsksvin;
         static private ConfigEntry<float> followDistanceMediumAnimal;
 
         void Awake()
@@ -50,6 +53,10 @@ namespace BeastsOfBurden
                  nameof(commandLox),
                  true,
                  "Makes Lox Commandable");
+            commandAsksvin = Config.Bind(pluginName,
+                 nameof(commandAsksvin),
+                 true,
+                 "Makes Asksvin Commandable");
 
             attachToWolf = Config.Bind(pluginName,
                 nameof(attachToWolf),
@@ -65,6 +72,11 @@ namespace BeastsOfBurden
                  nameof(attachToLox),
                  true,
                  "Allow cart to attach to Lox");
+
+            attachToAsksvin = Config.Bind(pluginName,
+                 nameof(attachToAsksvin),
+                 true,
+                 "Allow cart to attach to Asksvin");
 
             attachToOtherTamed = Config.Bind(pluginName,
                  nameof(attachToOtherTamed),
@@ -87,6 +99,10 @@ namespace BeastsOfBurden
                 8f, new ConfigDescription("How close the lox will follow behind the player.",
                 new AcceptableValueRange<float>(1f, 30f)));
 
+            followDistanceAsksvin = Config.Bind(pluginName, nameof(followDistanceAsksvin),
+                8f, new ConfigDescription("How close the asksvin will follow behind the player.",
+                new AcceptableValueRange<float>(1f, 30f)));
+
             followDistanceMediumAnimal = Config.Bind(pluginName, nameof(followDistanceMediumAnimal),
                 3f, new ConfigDescription("How close medium animals (wolf and boar) will follow behind the player.",
                 new AcceptableValueRange<float>(1f, 30f)));
@@ -105,6 +121,7 @@ namespace BeastsOfBurden
         public enum Beasts
         {
             lox,
+            asksvin,
             wolf,
             boar,
             player,
@@ -137,6 +154,8 @@ namespace BeastsOfBurden
                 {
                     case "Lox":
                         return Beasts.lox;
+                    case "Asksvin":
+                        return Beasts.asksvin;
                     case "Wolf":
                         return Beasts.wolf;
                     case "Boar":
@@ -179,6 +198,8 @@ namespace BeastsOfBurden
             {
                 case Beasts.lox:
                     return attachToLox.Value;
+                case Beasts.asksvin:
+                    return attachToAsksvin.Value;
                 case Beasts.wolf:
                     return attachToWolf.Value;
                 case Beasts.boar:
@@ -516,6 +537,9 @@ namespace BeastsOfBurden
                     case Beasts.lox:
                         followDistance = followDistanceLox.Value;
                         break;
+                    case Beasts.asksvin:
+                        followDistance = followDistanceAsksvin.Value;
+                        break;
                     case Beasts.wolf:
                     case Beasts.boar:
                         followDistance = followDistanceMediumAnimal.Value;
@@ -545,7 +569,7 @@ namespace BeastsOfBurden
         class Command_Patch
         {
             /// <summary>
-            /// Sets m_commandable to true for Tameable animals allowing commands to be issued to Boar, Wolf, and Lox
+            /// Sets m_commandable to true for Tameable animals allowing commands to be issued to Boar, Wolf, Lox, and Asksvin
             /// </summary>
             /// <param name="___m_commandable"></param>
             static void Prefix(ref bool ___m_commandable, ref Character ___m_character)
@@ -554,6 +578,9 @@ namespace BeastsOfBurden
                 {
                     case Beasts.lox:
                         ___m_commandable = commandLox.Value;
+                        return;
+                    case Beasts.asksvin:
+                        ___m_commandable = commandAsksvin.Value;
                         return;
                     case Beasts.wolf:
                         ___m_commandable = commandWolf.Value;

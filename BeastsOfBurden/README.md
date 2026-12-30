@@ -1,12 +1,12 @@
 # Beasts of Burden
-A mod that allows you to attach carts to tamed boars, wolves, and loxen. 
+A mod that allows you to attach carts to tamed boars, wolves, loxen, and asksvin.
 
 **Compatible with Valheim 1.0.32** (mod version 1.1.0 and later). Mod versions 1.0.4 and earlier do not work with current Valheim.
 
 While this mod was unmaintained, AWL Gaming kept it working in a community fork: [AWL-Gaming/BeastsOfBurden](https://github.com/AWL-Gaming/BeastsOfBurden). Version 1.1.0 brings their fixes back into this mod (no more errors when petting or renaming Rocky pets, and safer follow logic for tamed animals), along with their AltPlace + Use control for pulling the cart yourself.
 
 ## Features:
-* Tamed boars and loxen can now be commanded to follow the player in the same manner as wolves in vanilla Valheim. This can be disabled via the configuration file.
+* Tamed boars, loxen, and asksvin can now be commanded to follow the player in the same manner as wolves in vanilla Valheim. This can be disabled via the configuration file.
 * When interacting with the handles of the cart if a valid tame animal is in range the cart will attach to the nearest animal. Otherwise if the player is in a valid position the cart will attach to them.
 * Hold the alternate placement key (Left Shift by default) while using the cart handles to pull the cart yourself, even when a tame animal is nearby. The cart's hover text shows this control.
 * Animals are able to pull heavier carts than the player can, larger animals can pull heavier carts than smaller animals.
