@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+* Support for the Asksvin from the Ashlands, mirroring the Lox support: tamed asksvin can be commanded to follow/stay, carts can attach to them, and their follow distance is configurable. New config settings: `commandAsksvin`, `attachToAsksvin`, and `followDistanceAsksvin` (defaults match the equivalent Lox settings).
 
 ## [1.1.0] - 2026-12-05
 ### Added
